@@ -3,9 +3,11 @@ import os
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request, abort
 
-app = Flask(__name__)
+BASE_DIR = Path(__file__).parent
+DATA_FILE = BASE_DIR / "data" / "institutions.json"
+TEMPLATE_DIR = BASE_DIR / "templates"
 
-DATA_FILE = Path(__file__).parent / "data" / "institutions.json"
+app = Flask(__name__, template_folder=str(TEMPLATE_DIR))
 
 
 def load_institutions():
@@ -18,14 +20,19 @@ def load_institutions():
 
 @app.route("/")
 def index():
+    template_path = TEMPLATE_DIR / "index.html"
+    if not template_path.exists():
+        return jsonify({
+            "error": "template_not_found",
+            "message": f"Файл не найден: {template_path}. Убедитесь, что в репозитории есть папка templates с файлом index.html"
+        }), 500
     try:
         institutions = load_institutions()
         return render_template("index.html", institutions=institutions)
     except json.JSONDecodeError as exc:
-        app.logger.error("JSONDecodeError в institutions.json: %s", exc)
         return jsonify({
             "error": "invalid_json",
-            "message": f"Ошибка в data/institutions.json: {exc.msg}"
+            "message": f"Ошибка в data/institutions.json: {exc.msg} (строка {exc.lineno})"
         }), 500
     except Exception as exc:
         app.logger.exception("Ошибка загрузки данных")
